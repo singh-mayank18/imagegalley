@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Image Gallery</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom CSS for enhanced animations and transitions */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .gallery-item {
+            animation: fadeIn 0.5s ease-in-out;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .gallery-item:hover {
+            transform: scale(1.03);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+        
+        .filter-btn {
+            transition: all 0.3s ease;
+        }
+        
+        .filter-btn.active {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        
+        /* Custom scrollbar for the gallery */
+        .gallery-container {
+            scrollbar-width: thin;
+            scrollbar-color: #4b5563 #f3f4f6;
+        }
+        
+        .gallery-container::-webkit-scrollbar {
+            height: 8px;
+        }
+        
+        .gallery-container::-webkit-scrollbar-track {
+            background: #f3f4f6;
+        }
+        
+        .gallery-container::-webkit-scrollbar-thumb {
+            background-color: #4b5563;
+            border-radius: 20px;
+        }
+        
+        /* Loading animation */
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .loading {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Gallery Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-4xl font-bold text-gray-100 mb-4">Visual Exploration Gallery</h1>
+            <p class="text-lg text-gray-300 max-w-2xl mx-auto">
+                Browse through stunning visuals filtered by category. Each image tells a unique story waiting to be discovered.
+            </p>
+        </header>
+        
+        <!-- Filter Controls -->
+        <div class="flex flex-wrap justify-center gap-3 mb-12 px-4" id="filterControls">
+            <button class="filter-btn px-4 py-2 rounded-full bg-gray-800 text-white active" data-filter="all">All Images</button>
+            <button class="filter-btn px-4 py-2 rounded-full bg-gray-700 text-gray-200 hover:bg-gray-600" data-filter="nature">Nature</button>
+            <button class="filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-800" data-filter="architecture">Architecture</button>
+            <button class="filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-800" data-filter="people">People</button>
+            <button class="filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-800" data-filter="abstract">Abstract</button>
+            <button class="filter-btn px-4 py-2 rounded-full bg-gray-200 text-gray-800" data-filter="urban">Urban</button>
+        </div>
+        
+        <!-- Search Box -->
+        <div class="mb-8 max-w-md mx-auto">
+            <div class="relative">
+                <input type="text" id="searchInput" placeholder="Search images by keyword..." class="w-full px-4 py-3 rounded-lg border border-gray-700 bg-gray-800 text-white focus:outline-none focus:ring-2 focus:ring-gray-500 focus:border-transparent">
+                <button id="searchBtn" class="absolute right-3 top-3 text-gray-500 hover:text-gray-700">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Gallery Stats -->
+        <div class="flex justify-between items-center mb-6 px-4">
+            <div id="imageCount" class="text-gray-600">Displaying all 24 images</div>
+            <div class="flex items-center">
+                <span class="text-gray-600 mr-2">Sort:</span>
+                <select id="sortSelect" class="bg-white border border-gray-300 text-gray-700 py-1 px-2 rounded">
+                    <option value="default">Default</option>
+                    <option value="asc">Title A-Z</option>
+                    <option value="desc">Title Z-A</option>
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                </select>
+            </div>
+        </div>
+        
+        <!-- Gallery Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6" id="galleryGrid">
+            <!-- Images will be loaded here by JavaScript -->
+        </div>
+        
+        <!-- Loading Indicator -->
+        <div id="loadingIndicator" class="hidden text-center py-12">
+            <div class="loading text-gray-400">Loading more images...</div>
+        </div>
+        
+        <!-- No Results Message -->
+        <div id="noResults" class="hidden text-center py-12">
+            <p class="text-gray-300 text-lg">No images match your search criteria.</p>
+            <button id="resetFilters" class="mt-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg">Reset All Filters</button>
+        </div>
+    </div>
+
+    <!-- Lightbox Modal -->
+    <div id="lightbox" class="fixed inset-0 bg-black bg-opacity-90 z-50 hidden items-center justify-center">
+        <div class="relative w-full max-w-6xl h-full max-h-screen pB1-16">
+            <button id="closeLightbox" class="absolute top-4 right-4 text-white text-4xl">×</button>
+            <div class="flex items-center justify-center h-full">
+                <div id="lightboxContent" class="relative">
+                    <img id="lightboxImage" src="" alt="" class="max-w-full max-h-screen mx-auto">
+                    <div id="lightboxCaption" class="absolute bottom-4 left-0 right-0 text-center text-white bg-black bg-opacity-50 p-2"></div>
+                </div>
+            </div>
+            <div class="absolute top-1/2 left-4 transform -translate-y-1/2">
+                <button id="prevBtn" class="text-white text-4xl">‹</button>
+            </div>
+            <div class="absolute top-1/2 right-4 transform -translate-y-1/2">
+                <button id="nextBtn" class="text-white text-4xl">›</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Gallery Data
+        const galleryData = [
+            {
+                id: 1,
+                title: "Mountain Sunrise",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/99f9452d-ef04-4640-a2c0-d78fb6bde47e.png",
+                alt: "Sun rising over snow-capped mountains with golden light reflecting on alpine lake",
+                category: "nature",
+                tags: ["mountains", "sunrise", "landscape"]
+            },
+            {
+                id: 2,
+                title: "Modern Skyscraper",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/c64b4931-6cfa-4316-9589-9bfffbdc7bc8.png",
+                alt: "Glass and steel skyscraper reflecting blue sky with contemporary urban architecture",
+                category: "architecture",
+                tags: ["city", "modern", "glass"]
+            },
+            {
+                id: 3,
+                title: "Street Musician",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/bae6071b-d860-43d2-9e1e-beddfbbcbfd7.png",
+                alt: "Young musician playing guitar on busy city street with blurred crowd in background",
+                category: "people",
+                tags: ["music", "street", "performance"]
+            },
+            {
+                id: 4,
+                title: "Abstract Geometry",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/1f062d92-bb94-47d1-b173-6f8e057d328d.png",
+                alt: "Colorful geometric shapes overlapping in abstract modern art composition",
+                category: "abstract",
+                tags: ["art", "design", "colorful"]
+            },
+            {
+                id: 5,
+                title: "Rainy City Street",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/7dbb4bec-26a1-43f1-8b45-14fab6b6b2e4.png",
+                alt: "Wet pavement reflecting neon lights in urban downtown at night with umbrella silhouettes",
+                category: "urban",
+                tags: ["rain", "night", "reflections"]
+            },
+            {
+                id: 6,
+                title: "Waterfall in Jungle",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/a6968b5e-c416-4612-82e1-dcc93f170ea4.png",
+                alt: "Tropical waterfall cascading through lush green jungle with morning mist",
+                category: "nature",
+                tags: ["water", "forest", "tropical"]
+            },
+            {
+                id: 7,
+                title: "Historical Cathedral",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/5941410b-dad3-46a5-b56c-545647343f42.png",
+                alt: "Gothic cathedral with intricate stone carvings and stained glass windows under dramatic clouds",
+                category: "architecture",
+                tags: ["historic", "religion", "stone"]
+            },
+            {
+                id: 8,
+                title: "Portrait of Elderly Woman",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/ef21bd57-98ca-4e82-8a58-bf96f360e593.png",
+                alt: "Close-up portrait of smiling elderly woman with weathered face showing life experience",
+                category: "people",
+                tags: ["portrait", "age", "wisdom"]
+            },
+            {
+                id: 9,
+                title: "Digital Fractal",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/073746ef-cd51-4eb7-a11b-d50c749055cf.png",
+                alt: "Infinitely repeating mathematical fractal pattern with vibrant blue and purple colors",
+                category: "abstract",
+                tags: ["math", "pattern", "digital"]
+            },
+            {
+                id: 10,
+                title: "Subway Station",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/d78c7335-16a3-4611-95f0-eda8f526e096.png",
+                alt: "Long perspective view of underground subway station with yellow safety markings",
+                category: "urban",
+                tags: ["transport", "underground", "commute"]
+            },
+            {
+                id: 11,
+                title: "Desert Sand Dunes",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/2d7afd61-f581-44bf-ae32-0367b7c3b9c1.png",
+                alt: "Rolling sand dunes in golden desert at sunset with dramatic shadows",
+                category: "nature",
+                tags: ["sand", "desert", "sunset"]
+            },
+            {
+                id: 12,
+                title: "Bamboo Bridge",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/2669ebb1-02d8-4a88-b636-6365e47dea11.png",
+                alt: "Traditional bamboo bridge spanning clear jungle stream with tropical plants",
+                category: "architecture",
+                tags: ["natural", "eco", "tropical"]
+            },
+            {
+                id: 13,
+                title: "Dancing Couple",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/3a2e1c14-661d-497b-9f28-c4bd276257b4.png",
+                alt: "Couple dancing passionately under disco ball lights in dimly lit club",
+                category: "people",
+                tags: ["dance", "romance", "movement"]
+            },
+            {
+                id: 14,
+                title: "Liquid Mercury",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/0697cc4c-8f5f-4f19-939b-dbc995eb12c2.png",
+                alt: "Silver liquid droplet formations resembling mercury with metallic reflections",
+                category: "abstract",
+                tags: ["liquid", "metal", "reflection"]
+            },
+            {
+                id: 15,
+                title: "Neon Alleyway",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/b82a43f2-7383-41e3-b0f9-c1ad30d815b4.png",
+                alt: "Narrow alley filled with neon signs in Asian city at night with wet pavement",
+                category: "urban",
+                tags: ["signs", "night", "urban"]
+            },
+            {
+                id: 16,
+                title: "Autumn Forest",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/459b835f-e336-4488-b59d-8bc79ab00c35.png",
+                alt: "Sunlight filtering through golden and red autumn leaves in dense forest",
+                category: "nature",
+                tags: ["forest", "fall", "leaves"]
+            },
+            {
+                id: 17,
+                title: "Futuristic Museum",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/7e002c95-2e58-4f45-8590-2472ac70f9e2.png",
+                alt: "Curving white concrete museum building with glass walls under blue sky",
+                category: "architecture",
+                tags: ["modern", "design", "museum"]
+            },
+            {
+                id: 18,
+                title: "Surfer at Sunset",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/68e83762-fcec-482b-aab9-633c8931361d.png",
+                alt: "Silhouette of surfer riding wave against vibrant orange and pink sunset sky",
+                category: "people",
+                tags: ["beach", "sports", "silhouette"]
+            },
+            {
+                id: 19,
+                title: "Oil Paint Swirl",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/65618af1-c8ae-43bf-bb61-6f71545da5ec.png",
+                alt: "Colorful oil paint swirl patterns on white background resembling abstract art",
+                category: "abstract",
+                tags: ["paint", "art", "colors"]
+            },
+            {
+                id: 20,
+                title: "Downtown Crosswalk",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/52bbcf92-752f-4e64-a3de-f43281657bda.png",
+                alt: "Busy downtown crosswalk with pedestrians and tall buildings bathed in afternoon light",
+                category: "urban",
+                tags: ["city", "street", "people"]
+            },
+            {
+                id: 21,
+                title: "Ocean Waves",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/d868580a-a174-4a3b-a757-5fc3c4bbdae5.png",
+                alt: "Powerful blue ocean waves crashing against coastal rocks with sea spray",
+                category: "nature",
+                tags: ["sea", "water", "coast"]
+            },
+            {
+                id: 22,
+                title: "Castle on Cliff",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/a46364e3-4a54-461f-8f20-09e2c50723fe.png",
+                alt: "Medieval stone castle perched dramatically on seaside cliff under stormy sky",
+                category: "architecture",
+                tags: ["historic", "dramatic", "coast"]
+            },
+            {
+                id: 23,
+                title: "Street Market Vendor",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/1f86646a-898d-417f-a863-b83d1ed3c0e3.png",
+                alt: "Smiling woman selling colorful fruits at bustling outdoor street market",
+                category: "people",
+                tags: ["market", "food", "culture"]
+            },
+            {
+                id: 24,
+                title: "Urban Graffiti",
+                src: "https://storage.googleapis.com/workspace-0f70711f-8b4e-4d94-86f1-2a93ccde5887/image/a169edbc-ae1c-493b-8448-ecfa97514b56.png",
+                alt: "Vibrant graffiti mural on brick wall with street art characters and neon colors",
+                category: "urban",
+                tags: ["streetart", "colorful", "wall"]
+            }
+        ];
+
+        // DOM Elements
+        const galleryGrid = document.getElementById('galleryGrid');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const searchInput = document.getElementById('searchInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const sortSelect = document.getElementById('sortSelect');
+        const imageCount = document.getElementById('imageCount');
+        const noResults = document.getElementById('noResults');
+        const resetFilters = document.getElementById('resetFilters');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        
+        // Lightbox Elements
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImage = document.getElementById('lightboxImage');
+        const lightboxCaption = document.getElementById('lightboxCaption');
+        const closeLightbox = document.getElementById('closeLightbox');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        
+        // State Variables
+        let currentFilter = 'all';
+        let currentSearchTerm = '';
+        let currentSort = 'default';
+        let filteredImages = [];
+        let currentLightboxIndex = 0;
+        let debounceTimeout;
+
+        // Initialize Gallery
+        function initGallery() {
+            filteredImages = [...galleryData];
+            renderGallery();
+            
+            // Set up event listeners
+            filterButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentFilter = btn.dataset.filter;
+                    updateActiveFilterButton();
+                    filterAndRender();
+                });
+            });
+            
+            searchInput.addEventListener('input', handleSearch);
+            searchBtn.addEventListener('click', () => filterAndRender());
+            sortSelect.addEventListener('change', (e) => {
+                currentSort = e.target.value;
+                filterAndRender();
+            });
+            
+            resetFilters.addEventListener('click', resetAllFilters);
+            
+            // Lightbox event listeners
+            closeLightbox.addEventListener('click', closeLightboxModal);
+            prevBtn.addEventListener('click', showPreviousImage);
+            nextBtn.addEventListener('click', showNextImage);
+            document.addEventListener('keydown', handleKeyboardNavigation);
+        }
+
+        // Render Gallery Function
+        function renderGallery() {
+            galleryGrid.innerHTML = '';
+            
+            if (filteredImages.length === 0) {
+                noResults.classList.remove('hidden');
+                loadingIndicator.classList.add('hidden');
+                imageCount.textContent = `No images found`;
+                return;
+            }
+            
+            noResults.classList.add('hidden');
+            
+            filteredImages.forEach((image, index) => {
+                const galleryItem = document.createElement('div');
+                galleryItem.className = 'gallery-item bg-gray-800 rounded-lg overflow-hidden shadow-lg hover:shadow-xl relative group';
+                
+                galleryItem.innerHTML = `
+                    <div class="relative overflow-hidden h-48">
+                        <img src="${image.src}" alt="${image.alt}" 
+                            class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black to-transparent opacity-0 group-hover:opacity-40 transition-opacity duration-300"></div>
+                        <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black to-transparent text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                            <h3 class="font-bold">${image.title}</h3>
+                            <div class="flex flex-wrap gap-1 mt-1">
+                                ${image.tags.map(tag => `<span class="bg-black bg-opacity-50 text-xs px-2 py-1 rounded">${tag}</span>`).join('')}
+                            </div>
+                        </div>
+                        <button class="absolute top-2 right-2 p-2 bg-black bg-opacity-50 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300" 
+                                onclick="showLightbox(${index})">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="p-4">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h3 class="font-semibold text-gray-800">${image.title}</h3>
+                                <p class="text-sm text-gray-500 capitalize">${image.category}</p>
+                            </div>
+                            <span class="inline-block px-2 py-1 text-xs font-semibold bg-gray-100 text-gray-700 rounded-full capitalize">${image.category}</span>
+                        </div>
+                    </div>
+                `;
+                
+                galleryGrid.appendChild(galleryItem);
+            });
+            
+            imageCount.textContent = `Displaying ${filteredImages.length} of ${galleryData.length} images`;
+        }
+
+        // Filter Gallery Function
+        function filterGallery() {
+            filteredImages = galleryData.filter(image => {
+                const matchesFilter = currentFilter === 'all' || image.category === currentFilter;
+                const matchesSearch = currentSearchTerm === '' || 
+                    image.title.toLowerCase().includes(currentSearchTerm) || 
+                    image.tags.some(tag => tag.toLowerCase().includes(currentSearchTerm));
+                return matchesFilter && matchesSearch;
+            });
+            
+            sortGallery();
+        }
+
+        // Sort Gallery Function
+        function sortGallery() {
+            switch(currentSort) {
+                case 'asc':
+                    filteredImages.sort((a, b) => a.title.localeCompare(b.title));
+                    break;
+                case 'desc':
+                    filteredImages.sort((a, b) => b.title.localeCompare(a.title));
+                    break;
+                case 'newest':
+                    filteredImages.sort((a, b) => b.id - a.id);
+                    break;
+                case 'oldest':
+                    filteredImages.sort((a, b) => a.id - b.id);
+                    break;
+                default:
+                    // Default sorting - maintain original order
+                    filteredImages.sort((a, b) => galleryData.indexOf(a) - galleryData.indexOf(b));
+            }
+        }
+
+        // Update Active Filter Button
+        function updateActiveFilterButton() {
+            filterButtons.forEach(btn => {
+                btn.classList.toggle('bg-gray-800', btn.dataset.filter === currentFilter);
+                btn.classList.toggle('text-white', btn.dataset.filter === currentFilter);
+                btn.classList.toggle('bg-gray-200', btn.dataset.filter !== currentFilter);
+                btn.classList.toggle('text-gray-800', btn.dataset.filter !== currentFilter);
+                btn.classList.toggle('active', btn.dataset.filter === currentFilter);
+            });
+        }
+
+        // Handle Search Functionality
+        function handleSearch() {
+            clearTimeout(debounceTimeout);
+            debounceTimeout = setTimeout(() => {
+                currentSearchTerm = searchInput.value.toLowerCase().trim();
+                filterAndRender();
+            }, 300);
+        }
+
+        // Filter and Render Combination
+        function filterAndRender() {
+            filterGallery();
+            renderGallery();
+        }
+
+        // Reset All Filters
+        function resetAllFilters() {
+            currentFilter = 'all';
+            currentSearchTerm = '';
+            currentSort = 'default';
+            
+            searchInput.value = '';
+            sortSelect.value = 'default';
+            updateActiveFilterButton();
+            
+            filterAndRender();
+        }
+
+        // Lightbox Functions
+        window.showLightbox = function(index) {
+            currentLightboxIndex = index;
+            updateLightbox();
+            lightbox.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        };
+
+        function closeLightboxModal() {
+            lightbox.classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        };
+
+        function showPreviousImage() {
+            currentLightboxIndex = (currentLightboxIndex - 1 + filteredImages.length) % filteredImages.length;
+            updateLightbox();
+        };
+
+        function showNextImage() {
+            currentLightboxIndex = (currentLightboxIndex + 1) % filteredImages.length;
+            updateLightbox();
+        };
+
+        function updateLightbox() {
+            const image = filteredImages[currentLightboxIndex];
+            lightboxImage.src = image.src;
+            lightboxImage.alt = image.alt;
+            lightboxCaption.textContent = `${image.title} (${image.category})`;
+        };
+
+        function handleKeyboardNavigation(e) {
+            if (!lightbox.classList.contains('hidden')) {
+                switch(e.key) {
+                    case 'ArrowLeft':
+                        showPreviousImage();
+                        break;
+                    case 'ArrowRight':
+                        showNextImage();
+                        break;
+                    case 'Escape':
+                        closeLightboxModal();
+                        break;
+                }
+            }
+        };
+
+        // Initialize the gallery when the page loads
+        document.addEventListener('DOMContentLoaded', initGallery);
+    </script>
+</body>
+</html>
